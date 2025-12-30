@@ -1,0 +1,20 @@
+Date,Description,Amount
+2025-08-01,Initial Deposit,72.13
+2025-08-10,"Physical Therapy Center, Springfield, IL (Card Transaction ID: cd78yza)",-85.0
+2025-08-22,"Acme Pharmacy, Springfield, IL (Card Transaction ID: ab56vwx)",-18.75
+2025-08-31,Interest for Aug-25,0.01
+2025-09-01,Employer Contribution,500.0
+2025-09-15,"City Medical Center, Springfield, IL (Card Transaction ID: yz34stu)",-200.0
+2025-09-30,Interest for Sep-25,0.01
+2025-10-01,Employer Contribution,500.0
+2025-10-08,"Acme Pharmacy, Springfield, IL (Card Transaction ID: vw12pqr)",-32.5
+2025-10-18,"Urgent Care Clinic, Springfield, IL (Card Transaction ID: tu90mno)",-75.0
+2025-10-31,Interest for Oct-25,0.01
+2025-11-01,Employer Contribution,500.0
+2025-11-05,"Dental Associates, Springfield, IL (Card Transaction ID: rs78jkl)",-125.0
+2025-11-20,"Vision Plus Optometry, Springfield, IL (Card Transaction ID: pq56ghi)",-89.5
+2025-11-30,Interest for Nov-25,0.01
+2025-12-01,Employer Contribution,500.0
+2025-12-10,"City Medical Center, Springfield, IL (Card Transaction ID: mn34def)",-150.0
+2025-12-15,"Acme Pharmacy, Springfield, IL (Card Transaction ID: xy12abc)",-45.99
+2025-12-31,Interest for Dec-25,0.02

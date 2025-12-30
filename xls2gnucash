@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Convert HSA web-exported XLS (HTML table) to GnuCash CSV format."""
+
+import csv
+import html
+import re
+import sys
+from datetime import datetime
+from html.parser import HTMLParser
+from pathlib import Path
+
+
+class TableParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.rows = []
+        self.current_row = []
+        self.in_td = False
+        self.current_cell = ""
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "tr":
+            self.current_row = []
+        elif tag == "td":
+            self.in_td = True
+            self.current_cell = ""
+
+    def handle_endtag(self, tag):
+        if tag == "td":
+            self.in_td = False
+            decoded = html.unescape(self.current_cell)
+            text = re.sub(r"\s+", " ", decoded.strip())
+            self.current_row.append(text)
+        elif tag == "tr":
+            if self.current_row:
+                self.rows.append(self.current_row)
+
+    def handle_data(self, data):
+        if self.in_td:
+            self.current_cell += data
+
+
+def parse_amount(amount_str):
+    """Convert amount string to float. Parentheses indicate negative."""
+    amount_str = amount_str.strip().replace("$", "").replace(",", "")
+    if amount_str.startswith("(") and amount_str.endswith(")"):
+        return -float(amount_str[1:-1])
+    return float(amount_str)
+
+
+def parse_date(date_str):
+    """Convert M/D/YYYY to YYYY-MM-DD."""
+    return datetime.strptime(date_str, "%m/%d/%Y").strftime("%Y-%m-%d")
+
+
+def convert(input_path, output_path=None):
+    input_path = Path(input_path)
+    if output_path is None:
+        output_path = input_path.with_stem(input_path.stem + "-gnucash").with_suffix(".csv")
+    else:
+        output_path = Path(output_path)
+
+    # Validate input file
+    if not input_path.exists():
+        print(f"Error: Input file '{input_path}' not found", file=sys.stderr)
+        sys.exit(1)
+    if not input_path.is_file():
+        print(f"Error: '{input_path}' is not a file", file=sys.stderr)
+        sys.exit(1)
+
+    # Read input with explicit encoding
+    try:
+        with open(input_path, "r", encoding="utf-8") as f:
+            content = f.read()
+    except PermissionError:
+        print(f"Error: Permission denied reading '{input_path}'", file=sys.stderr)
+        sys.exit(1)
+    except UnicodeDecodeError:
+        print(f"Error: '{input_path}' is not valid UTF-8", file=sys.stderr)
+        sys.exit(1)
+
+    parser = TableParser()
+    parser.feed(content)
+
+    # Extract data rows (skip title row, get header + data)
+    transactions = []
+    skipped_rows = []
+    header_found = False
+    for idx, row in enumerate(parser.rows, start=1):
+        if len(row) >= 4:
+            if row[0] == "Date":
+                header_found = True
+                continue
+            if header_found and row[0] and row[0] != "Completed Transactions":
+                try:
+                    date = parse_date(row[0])
+                    desc = row[1]
+                    amount = parse_amount(row[2])
+                    transactions.append((date, desc, amount))
+                except (ValueError, IndexError) as e:
+                    skipped_rows.append((idx, row[0], str(e)))
+
+    # Report skipped rows
+    if skipped_rows:
+        print(f"Warning: Skipped {len(skipped_rows)} rows due to parse errors:", file=sys.stderr)
+        for row_num, date_str, error in skipped_rows[:5]:
+            print(f"  Row {row_num}: '{date_str}' - {error}", file=sys.stderr)
+        if len(skipped_rows) > 5:
+            print(f"  ... and {len(skipped_rows) - 5} more", file=sys.stderr)
+
+    # Sort by date ascending
+    transactions.sort(key=lambda x: x[0])
+
+    # Validate output directory
+    output_dir = output_path.parent
+    if output_dir and not output_dir.exists():
+        print(f"Error: Output directory '{output_dir}' does not exist", file=sys.stderr)
+        sys.exit(1)
+
+    # Write output with explicit encoding
+    try:
+        with open(output_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(["Date", "Description", "Amount"])
+            writer.writerows(transactions)
+    except PermissionError:
+        print(f"Error: Permission denied writing to '{output_path}'", file=sys.stderr)
+        sys.exit(1)
+    except OSError as e:
+        print(f"Error writing to '{output_path}': {e}", file=sys.stderr)
+        sys.exit(1)
+
+    print(f"Converted {len(transactions)} transactions to {output_path}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        print(f"Usage: {sys.argv[0]} <input.xls> [output.csv]")
+        sys.exit(1)
+    output = sys.argv[2] if len(sys.argv) > 2 else None
+    convert(sys.argv[1], output)
